@@ -1,0 +1,70 @@
+{
+  "dataset": "NF-UNSW-NB15-v2 (NetFlow)",
+  "total_flows_in_dataset": 1986745,
+  "model": {
+    "name": "GraphSAGE",
+    "layers": "2 x SAGEConv(64) + Linear(2)",
+    "input_features": 41,
+    "task": "binary (Benign vs Attack)",
+    "graph": "KNN flow-similarity graph (k=8)",
+    "training": "Adam lr 0.01, 100 epochs, split 70/15/15 (seed 42)"
+  },
+  "training_data": {
+    "Benign": 4000,
+    "DoS": 4000,
+    "Exploits": 4000,
+    "Fuzzers": 4000,
+    "Reconnaissance": 4000,
+    "Generic": 4000,
+    "Shellcode": 1427,
+    "Analysis": 770
+  },
+  "unseen_data": {
+    "Benign": 664,
+    "Backdoor": 500,
+    "Worms": 164
+  },
+  "unseen_categories": [
+    "Worms",
+    "Backdoor"
+  ],
+  "known_attack_families": [
+    "Analysis",
+    "DoS",
+    "Exploits",
+    "Fuzzers",
+    "Generic",
+    "Reconnaissance",
+    "Shellcode"
+  ],
+  "split_verified": true,
+  "split_check": {
+    "observed": {
+      "accuracy": 0.9972017298397354,
+      "precision": 0.998810232004759,
+      "recall": 0.9979197622585438
+    },
+    "reported": {
+      "accuracy": 0.9972,
+      "precision": 0.9988,
+      "recall": 0.9979
+    }
+  },
+  "known_test_flows": 3931,
+  "novelty_threshold": 5.824163436889648,
+  "novelty_percentile": 95,
+  "novelty_eval": {
+    "note": "computed only on attack flows that the model detected",
+    "unseen_attack_flows": 662,
+    "known_attack_flows": 3353,
+    "unseen_flagged_novel_pct": 11.18,
+    "known_flagged_novel_pct": 5.22,
+    "auc_unseen_vs_known": 0.5812
+  },
+  "combined_graph_metrics": {
+    "accuracy": 0.9941,
+    "recall_unseen": 0.997,
+    "recall_known": 0.9964,
+    "false_positive_rate": 0.0138
+  }
+}
