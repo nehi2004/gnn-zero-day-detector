@@ -1,42 +1,65 @@
-# Explainable GNN for Zero-Day Intrusion Detection in NetFlow Traffic
+# Graph Neural Network Based Explainable Framework for Zero-Day Intrusion Detection in NetFlow Traffic
 
-A Graph Neural Network (GraphSAGE) that classifies network flows as **Benign** or **Attack**, is tested on attack types it never saw during training (a zero-day simulation), and explains each decision with **GNNExplainer**. Comes with an interactive Streamlit dashboard.
+An end-to-end M.E. (Computer Science & Engineering) project pipeline and interactive Streamlit dashboard for evaluating **GraphSAGE** with **GNNExplainer** on **NF-UNSW-NB15-v2** NetFlow traffic, paired with a zero-day hold-out protocol and a 45-run leave-one-category-out baseline comparison against non-graph models[cite: 1, 2, 6, 22, 29].
 
-## Problem
-- Signature-based intrusion detection misses **zero-day attacks** (attacks with no known pattern).
-- Deep-learning detectors are usually **black boxes**: they give a label but no reason.
+> **Research Prototype Notice:** This repository documents an academic evaluation pipeline rather than a production detection claim. Across 45 leave-one-category-out runs (9 attack categories × 5 seeds), feature-similarity graph edges did **not** outperform strong tabular baselines (**Random Forest** and **XGBoost**) on detection metrics—the primary contributions are the explainable flow-graph workflow, benign-inclusive zero-day evaluation, and transparent reporting[cite: 6, 22, 29, 33].
 
-## Approach
-1. **Data:** NF-UNSW-NB15-v2 (NetFlow format, ~1.99M flows, 43 columns, 9 attack categories + benign).
-2. **Graph construction:** the dataset has no IP addresses, so each flow becomes a **node** and edges connect each flow to its 8 nearest neighbours in feature space (KNN similarity graph).
-3. **Model:** 2-layer GraphSAGE + linear classifier (binary: Benign / Attack).
-4. **Zero-day simulation:** the **Worms** and **Backdoor** categories are removed from training and used only for testing.
-5. **Explainability:** GNNExplainer shows which flow features drove each prediction.
+---
 
-## Results
-| Test set | Accuracy | F1 |
-|---|---|---|
-| Known attacks (held-out test split) | 99.72% | 99.84% |
-| Zero-day: unseen Worms + Backdoor (664 attack + 664 benign flows) | 99.25% | 99.25% |
+## Highlights & Key Results
 
-Notes: training used a class-balanced sample (each attack type capped at 4,000 flows), so these numbers are on a balanced sample, not on real-world traffic ratios (about 96% of the full dataset is benign).
+| Evaluation Scope | Dataset / Split | Key Metrics | Notes |
+| :--- | :--- | :--- | :--- |
+| **Known Attacks (Held-Out)** | 3,931 test nodes (from 26,197-node balanced graph) | **99.72%** Acc · **99.88%** Prec · **99.79%** Rec · **99.84%** F1 | Dashboard cards show **99.70%** Acc over all 26,197 nodes (including train) |
+| **Zero-Day (Unseen Categories)** | 1,328 nodes (664 Worms + Backdoor, 664 Benign) | **99.25%** Acc · **98.95%** Prec · **99.55%** Rec · **99.25%** F1 | **TP 661**, **TN 657**, **FN 3** (0.45%), **FP 7** (1.05%) |
+| **45-Run LOCO Comparison** | 9 held-out categories × 5 seeds (isolated graph) | GraphSAGE: **98.42%** Rec, **1.41%** FPR, **99.42%** AUC | RF: **99.93%** Rec, **0.64%** FPR · XGB: **99.84%** AUC · MLP: **99.65%** Rec |
 
-## Dashboard features
-- Live metrics for the Known and Zero-Day graphs
-- Network graph view (connected neighbourhoods, colour = predicted class)
-- Simulate Next Flow, Batch Scan, and Alert History
-- Per-flow explanation (GNNExplainer feature importance)
+### Initial Zero-Day Evaluation Correction
+An earlier zero-day run tested only the 664 attack flows and reported 100% across metrics because no benign flows were present to measure false alarms[cite: 1, 25]. Re-evaluating the same trained checkpoint with 664 benign flows added lowered reported accuracy to **99.25%**[cite: 1, 25].
 
-## Run locally
-```
+---
+
+## Architecture & Pipeline
+
+`NF-UNSW-NB15-v2` (1,986,745 flows, 43 columns, no IP addresses) → Balanced sampling & zero-day split (*Worms*, *Backdoor* held out) → StandardScaler (41 numeric features) → Undirected KNN similarity graph ($k = 8$, Euclidean distance) → 2-layer **GraphSAGE** (mean aggregation, ReLU, dropout 0.3, `Linear(64, 2)`) → Predictions + **GNNExplainer** feature attributions → **Streamlit** dashboard[cite: 6, 17, 19, 20, 21, 23].
+
+* **Model & Training Settings**
+  * Architecture: `SAGEConv(41 → 64)` → ReLU → Dropout `0.3` → `SAGEConv(64 → 64)` → ReLU → `Linear(64 → 2)`
+  * Optimization: Cross-entropy loss, Adam (`lr = 0.01`, `weight_decay = 5e-4`), full-batch, 100 epochs, seed `42`, 70/15/15 split (18,337 train / 3,929 val / 3,931 test)
+  * Explainability: PyTorch Geometric `GNNExplainer` (`explanation_type="model"`, `node_mask_type="attributes"`, `edge_mask_type="object"`)[cite: 16, 20, 21]
+
+---
+
+## Repository Structure
+
+* **Scripts & Notebooks**
+  * Data inspection, sampling, scaling, and saving `known_graph_data.pt` & `zero_day_graph_data.pt` (Steps 1–2)
+  * Node splitting, GraphSAGE training, and checkpoint saving to `best_gnn_model.pt` (Step 3)
+  * Zero-day evaluation, confusion matrix, and offline GNNExplainer runs (Step 4)
+  * `app.py`, `requirements.txt`, `README.md`, and `.streamlit/config.toml` (Step 5)
+  * `Zero_Day_Experiments_Colab.ipynb` for the 45-run baseline comparison and CSV/figure exports (Step 6)[cite: 23, 36]
+
+---
+
+## Streamlit Dashboard
+
+* **Core Capabilities**
+  * Graph selector (**Known Attacks** vs. **Zero-Day Attacks**) with metric cards and scope notes
+  * Connected-neighborhood **Network Graph Overview** and **Traffic Summary** donut/breakdown
+  * **Analyze This Flow** (prediction, confidence, ground truth, GNNExplainer bar chart, summary)
+  * **Simulate Next Flow**, **Batch Scan** (5–50 flows with match column), and **Alert History** with cumulative trend chart
+  * Deployment: CPU-only PyTorch build on Streamlit Community Cloud (with local backup recommended due to free-tier memory/sleep limits)[cite: 23, 24]
+
+---
+
+## Environment & Reproduction
+
+* **Software Stack**
+  * Python `3.10.11` (local) · PyTorch `2.11.0` + CUDA `12.8` on Colab T4 GPU (`2.13.0` local, CPU-only on cloud)
+  * PyTorch Geometric `2.8.0.post1` · scikit-learn `1.7.2` · pandas `2.3.3` · NumPy `2.2.6` · Matplotlib `3.10.9` · NetworkX `3.4.2` · Streamlit `1.61.1`[cite: 22]
+
+```bash
+git clone [https://github.com/nehi2004/gnn-zero-day-detector.git](https://github.com/nehi2004/gnn-zero-day-detector.git)
+cd gnn-zero-day-detector
 pip install -r requirements.txt
 streamlit run app.py
-```
-Required files in the same folder: `app.py`, `best_gnn_model.pt`, `known_graph_data.pt`, `zero_day_graph_data.pt`.
-
-## Dataset credit
-NF-UNSW-NB15 by Sarhan, Layeghy, Moustafa and Portmann (University of Queensland), derived from UNSW-NB15. See: *NetFlow Datasets for Machine Learning-based Network Intrusion Detection Systems* (arXiv:2011.09144).
-
-## Planned
-- Baseline comparison (Random Forest vs GNN on the same zero-day split)
-- Uncertainty estimation (Monte Carlo Dropout)
